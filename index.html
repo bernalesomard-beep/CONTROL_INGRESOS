@@ -55,6 +55,7 @@
   html.en-osawms aside.left-0{display:none!important}
   html.en-osawms .pl-64{padding-left:0!important}
 </style>
+<style>#moduleEntradas th, #moduleEntradas td { white-space: nowrap !important; }</style>
 </head>
 <body class="min-h-full bg-[#EEF3F4] text-slate-800 antialiased selection:bg-brand-100 selection:text-brand-900">
 <div class="flex min-h-screen">
@@ -77,6 +78,9 @@
         <span class="material-symbols-outlined text-[19px]">receipt_long</span><span>Detalle de Compras</span></a>
       <a id="nav-entradas" class="nav-link flex items-center gap-3 px-3 py-2 text-xs rounded-lg transition-colors" href="#" onclick="showModule('entradas');return false;">
         <span class="material-symbols-outlined text-[19px]">move_to_inbox</span><span>Registro de Entradas</span></a>
+      <a id="nav-lotenuevo" class="nav-link flex items-center gap-3 px-3 py-2 text-xs rounded-lg transition-colors" href="#" onclick="showModule('lotenuevo');return false;">
+        <span class="material-symbols-outlined text-[19px]">new_releases</span><span>Lote Nuevo</span>
+        <span class="ml-auto text-[10px] mono px-1.5 py-0.5 bg-blue-50 text-blue-700 border border-blue-200/60 rounded" id="navLoteBadge">0</span></a>
       <a id="nav-observaciones" class="nav-link flex items-center gap-3 px-3 py-2 text-xs rounded-lg transition-colors" href="#" onclick="showModule('observaciones');return false;">
         <span class="material-symbols-outlined text-[19px]">assignment_late</span><span>Observaciones</span>
         <span class="ml-auto text-[10px] mono px-1.5 py-0.5 bg-amber-50 text-amber-700 border border-amber-200/60 rounded" id="navObsBadge">0</span></a>
@@ -361,6 +365,37 @@
   </section>
 
   <!-- ===================== OBSERVACIONES ===================== -->
+  <section id="moduleLotenuevo" class="hidden space-y-5">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1"><span>Entradas</span><span>•</span>
+          <span class="text-rose-600 flex items-center gap-1 mono"><span class="w-1.5 h-1.5 rounded-full bg-rose-500" id="lotenuevoSyncDot"></span><span id="lotenuevoCountLabel">0 líneas nuevas</span></span></div>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900">Lote Nuevo</h1>
+        <p class="text-xs text-slate-500 mt-0.5" id="lotenuevoSyncTimeLabel">Sincronizando...</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button class="btn" onclick="syncActual()" type="button"><span class="material-symbols-outlined text-[16px] text-slate-500">sync</span>Sincronizar</button>
+        <button class="btn" onclick="exportLoteXLS()" type="button"><span class="material-symbols-outlined text-[16px] text-slate-500">download</span>Descargar XLS</button>
+      </div>
+    </div>
+    <div class="card p-4 space-y-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" id="lotenuevoFiltersRow"></div>
+      <div class="flex justify-end"><button class="text-[11px] font-medium text-slate-500 hover:text-slate-900 underline underline-offset-2" onclick="limpiarFiltrosLote()" type="button">Limpiar filtros</button></div>
+    </div>
+    <div class="card overflow-hidden">
+      <div class="p-4 border-b border-slate-200/80 flex items-center gap-2"><h3 class="text-sm font-bold text-slate-900">Líneas con Lote Nuevo</h3>
+        <span class="px-2 py-0.5 rounded-full text-[11px] mono font-medium bg-slate-100 text-slate-700" id="lotenuevoMatchCountLabel">0 Coincidencias</span></div>
+      <div class="overflow-x-auto"><table class="w-full border-collapse">
+        <thead><tr class="bg-slate-50/80 border-b border-slate-200">
+          <th class="th w-10 text-center"><input class="w-4 h-4 accent-slate-900 cursor-pointer" id="lotenuevoSelectAll" onclick="toggleLoteSelectAll(this.checked)" type="checkbox"/></th>
+          <th class="th">Código</th><th class="th min-w-[220px]">Descripción</th><th class="th min-w-[180px]">Proveedor</th><th class="th">Documento</th><th class="th">OC (WDREF)</th><th class="th text-center">Lote</th><th class="th text-right">Ingresado</th><th class="th">Usuario</th><th class="th text-center">Registro</th><th class="th text-center">Estatus Lote</th><th class="th text-center">Estatus</th><th class="th min-w-[160px]">Observaciones</th>
+        </tr></thead>
+        <tbody class="divide-y divide-slate-100" id="lotenuevoTableBody"><tr><td class="td text-center text-slate-400 py-6" colspan="13">Cargando datos desde Google Sheets...</td></tr></tbody>
+      </table></div>
+      <div class="p-3.5 bg-slate-50/70 border-t border-slate-200/80 text-xs text-slate-500" id="lotenuevoFooterCountLabel">Mostrando 0 registros</div>
+    </div>
+  </section>
+
   <section id="moduleObservaciones" class="hidden space-y-5">
     <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
       <div>
@@ -446,6 +481,22 @@
 </div>
 
 <!-- ===================== DRAWER DETALLE WITCUS ===================== -->
+<div class="fixed inset-0 bg-slate-900/30 z-50 hidden" id="entBackdrop" onclick="cerrarEntrada()"></div>
+<aside class="fixed inset-y-0 right-0 w-full max-w-md bg-white z-50 shadow-xl translate-x-full transition-transform flex flex-col" id="entDrawer">
+  <div class="p-5 border-b border-slate-100 flex items-center justify-between"><h4 class="text-sm font-bold text-slate-900" id="entTitulo">Entrada</h4>
+    <button class="p-1.5 text-slate-400 hover:text-slate-700" onclick="cerrarEntrada()" type="button"><span class="material-symbols-outlined text-[20px]">close</span></button></div>
+  <div class="p-5 space-y-4 overflow-y-auto">
+    <div class="grid grid-cols-2 gap-3" id="entDatos"></div>
+    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80"><span class="lbl block mb-1">Cantidad (WQTY)</span>
+      <input class="w-full text-center text-2xl font-bold mono p-2 rounded-lg border border-slate-200" id="entQty" min="0" type="number"/></div>
+    <div class="grid grid-cols-2 gap-3"><label class="block"><span class="lbl block mb-1">Estatus</span><select class="w-full p-2 text-xs rounded-lg border border-slate-200" id="entEstatus"></select></label><label class="block"><span class="lbl block mb-1">Estatus Lote</span><select class="w-full p-2 text-xs rounded-lg border border-slate-200" id="entEstatusLote"></select></label></div>
+    <label class="block"><span class="lbl block mb-1">Observaciones</span><textarea class="w-full p-2 text-xs rounded-lg border border-slate-200" id="entObs" rows="3"></textarea></label>
+    <div class="grid grid-cols-2 gap-3">
+      <button class="btn-danger justify-center !py-3" onclick="eliminarDesdePanel()" type="button"><span class="material-symbols-outlined text-[18px]">delete</span>Eliminar</button>
+      <button class="btn-dark justify-center !py-3" onclick="guardarDesdePanel()" type="button"><span class="material-symbols-outlined text-[18px]">save</span>Guardar cambios</button>
+    </div>
+  </div>
+</aside>
 <div class="fixed inset-0 bg-slate-900/30 z-50 hidden" id="witcusDrawerBackdrop" onclick="closeDrawer()"></div>
 <aside class="fixed inset-y-0 right-0 w-full max-w-md bg-white shadow-2xl z-50 border-l border-slate-200/80 transform translate-x-full transition-transform duration-300 flex flex-col justify-between" id="witcusDrawer">
   <div class="overflow-y-auto">
@@ -566,7 +617,7 @@ let allData = [], entradasData = [];
 let currentIndex = -1, activeChip = 'todos';
 let selectedCompras = new Set(), selectedEntradas = new Set(), selectedObservaciones = new Set();
 let entradasLoaded = false;
-const entradasPendientes = { qty: {}, del: {} };
+const entradasPendientes = { qty: {}, del: {}, edit: {} };
 const ENTRADAS_PENDIENTE_TTL_MS = 10 * 60 * 1000;
 let currentUser = null, usuariosData = [], usuariosLoaded = false;
 let maestraData = [], maestraLoaded = false, maestraCodigosSet = new Set();
@@ -601,6 +652,7 @@ const FILTER_CONFIGS = [
   { row: 'observacionesFiltersRow', key: 'observacionesOC', label: 'OC', onChange: () => renderObservacionesTable() },
   { row: 'observacionesFiltersRow', key: 'observacionesCodigo', label: 'Código (WITCUS)', onChange: () => renderObservacionesTable() }
 ];
+['Documento', 'Proveedor', 'OC', 'Codigo'].forEach(n => FILTER_CONFIGS.push({ row: 'lotenuevoFiltersRow', key: 'lotenuevo' + n, label: n === 'Codigo' ? 'Código (WITCUS)' : n, onChange: () => renderLote() }));
 const filterState = {};
 
 function buildFilterWidgets() {
@@ -791,7 +843,7 @@ function syncActual() {
   if (currentModule === 'entradas') loadEntradasData(true);
   else if (currentModule === 'usuarios') loadUsuariosData(true);
   else if (currentModule === 'maestra') loadMaestraData(true);
-  else { if (currentModule === 'observaciones') loadEntradasData(true); loadData(true); }
+  else { if (currentModule === 'observaciones' || currentModule === 'lotenuevo') loadEntradasData(true); loadData(true); }
 }
 
 /* ===================== COMPRAS: FILTROS Y TABLA ===================== */
@@ -939,7 +991,7 @@ function exportComprasXLS() {
 
 /* ===================== DRAWER: DETALLE + GUARDAR ENTRADA ===================== */
 function openDrawer() { document.getElementById('witcusDrawerBackdrop').classList.remove('hidden'); document.getElementById('witcusDrawer').classList.remove('translate-x-full'); }
-function closeDrawer() { document.getElementById('witcusDrawer').classList.add('translate-x-full'); document.getElementById('witcusDrawerBackdrop').classList.add('hidden'); }
+function closeDrawer() { cerrarEntrada(); document.getElementById('witcusDrawer').classList.add('translate-x-full'); document.getElementById('witcusDrawerBackdrop').classList.add('hidden'); }
 function selectRow(idx, abrir) {
   currentIndex = idx;
   const r = allData[idx]; if (!r) return;
@@ -1108,7 +1160,7 @@ function subirPlantilla(file) {
 }
 
 /* ===================== NAVEGACIÓN / CUENTAS ===================== */
-const MODULES = ['dashboard', 'compras', 'entradas', 'observaciones', 'maestra', 'usuarios'];
+const MODULES = ['dashboard', 'compras', 'entradas', 'lotenuevo', 'observaciones', 'maestra', 'usuarios'];
 function updateAccountSegment() {
   document.querySelectorAll('.acc-btn').forEach(b => {
     const on = b.dataset.acc === currentAccount;
@@ -1127,7 +1179,7 @@ function showModule(name) {
   });
   document.getElementById('accountSegment').style.visibility = (name === 'usuarios') ? 'hidden' : 'visible';
   closeDrawer();
-  if ((name === 'entradas' || name === 'observaciones') && !entradasLoaded) loadEntradasData(false);
+  if ((name === 'entradas' || name === 'observaciones' || name === 'lotenuevo') && !entradasLoaded) loadEntradasData(false);
   if (name === 'dashboard') { if (!entradasLoaded) loadEntradasData(false); populateDashboardFilters(); renderDashboard(); }
   if (name === 'usuarios' && !usuariosLoaded) loadUsuariosData(false);
   if (name === 'maestra' && !maestraLoaded) loadMaestraData(false);
@@ -1136,7 +1188,7 @@ function showModule(name) {
 function cambiarCuenta(cuenta) {
   if (!CUENTAS[cuenta] || cuenta === currentAccount) return;
   currentAccount = cuenta;
-  selectedCompras.clear(); selectedEntradas.clear(); selectedObservaciones.clear();
+  selectedCompras.clear(); selectedEntradas.clear(); selectedObservaciones.clear(); selectedLote.clear();
   Object.keys(filterState).forEach(k => filterState[k].selected.clear());
   document.getElementById('skuFilterInput').value = '';
   currentIndex = -1; closeDrawer();
@@ -1168,7 +1220,7 @@ async function loadEntradasData(isManualSync) {
     entradasLoaded = true; selectedEntradas.clear();
     setDot(dot, 'ok');
     lbl.innerText = 'Google Sheets • Sincronizado ' + new Date().toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
-    populateEntradasFilters(); renderEntradasTable(); renderDashboard(); renderObservacionesTable();
+    populateEntradasFilters(); renderEntradasTable(); renderDashboard(); populateObservacionesFilters(); renderObservacionesTable();
   } catch (err) {
     setDot(dot, 'err'); lbl.innerText = 'Error de sincronización';
     document.getElementById('entradasTableBody').innerHTML = `<tr><td class="td text-center text-rose-600 py-6" colspan="19">No se pudo cargar la hoja. Revisa la conexión o el enlace publicado.</td></tr>`;
@@ -1230,6 +1282,10 @@ function aplicarPendientesEntradas() {
     const p = entradasPendientes.qty[getIdMov(r)]; if (!p) return;
     if (parseInt(r.WQTY, 10) === p.valor) delete entradasPendientes.qty[getIdMov(r)]; else r.WQTY = String(p.valor);
   });
+  entradasDataRaw.forEach(r => {
+    const p = entradasPendientes.edit[getIdMov(r)]; if (!p) return;
+    if (vigente(p.ts)) Object.assign(r, p.campos, { WQTY: String(p.campos.WQTY) });
+  });
   entradasData = filasDeCuenta(entradasDataRaw);
 }
 async function postAppsScript(payload) {
@@ -1259,7 +1315,7 @@ function renderEntradasTable() {
     }).join('');
     const est = estatusEntrada(r), okEst = isConformeStatus(est);
     const estCls = okEst ? 'bg-emerald-50 text-emerald-700 border-emerald-200/60' : 'bg-rose-50 text-rose-700 border-rose-200';
-    return `<tr class="hover:bg-slate-50/70 transition-colors">
+    return `<tr class="hover:bg-slate-50/70 transition-colors cursor-pointer" onclick="if(!event.target.closest('button,input'))abrirEntrada(${realIdx})">
       <td class="py-2.5 px-3 text-center"><input class="w-4 h-4 accent-slate-900 cursor-pointer" onclick="toggleEntradasSelect(${realIdx}, this.checked)" type="checkbox" ${selectedEntradas.has(realIdx) ? 'checked' : ''}/></td>
       ${cells}
       <td class="td text-center"><span class="pill uppercase ${estCls}">${H(est || 'CONFORME')}</span></td>
@@ -1363,6 +1419,7 @@ function generarINGPRVW() {
 
 /* ===================== OBSERVACIONES ===================== */
 function populateObservacionesFilters() {
+  LOTE_FILTROS.forEach(([f, c]) => initFilterMultiselect(f, uniqueValues(loteBase(), c)));
   initFilterMultiselect('observacionesDocumento', uniqueValues(allData, 'WDREF'));
   initFilterMultiselect('observacionesProveedor', uniqueValues(allData, 'RAZON SOCIAL DEL PROVEEDOR'));
   initFilterMultiselect('observacionesOC', uniqueValues(allData, 'DOCUMENTO DE COMPRAS'));
@@ -1371,13 +1428,14 @@ function populateObservacionesFilters() {
 // Fuente de las observaciones: CADA registro de la hoja de Entradas con estatus no conforme
 // (una misma línea puede tener varios: FALTANTE y MAL ESTADO), más las líneas de DATA marcadas no conformes
 // que no tengan ya su registro en Entradas. Así no se pierde ninguna.
+const esObservado = (v) => ['MALESTADO', 'FALTANTE', 'SOBRANTE'].includes(normTxt(v));
 function observacionesBase() {
   const out = [], vistos = new Set();
   const kLinea = (doc, cod, lote, est) => [doc, cod, lote, est].map(normTxt).join('|');
   entradasData.forEach((e, i) => {
     const kEst = Object.keys(e).find(x => x.trim().toUpperCase() === 'ESTATUS');
     const est = kEst ? (e[kEst] || '').toString().trim() : '';
-    if (isConformeStatus(est)) return;
+    if (!esObservado(est)) return;
     const c = compraDeEntrada(e) || {};
     const doc = e.WDREF || e.DOCUMENTO || '';
     const obsPropia = (e.OBSERVACIONES || '').toString().trim();
@@ -1387,12 +1445,12 @@ function observacionesBase() {
       'RAZON SOCIAL DEL PROVEEDOR': e.PROVEEDOR || c['RAZON SOCIAL DEL PROVEEDOR'] || '',
       'DOCUMENTO DE COMPRAS': e.OC || c['DOCUMENTO DE COMPRAS'] || '', WDREF: doc, WLTCUS: e.WLTCUS || c.WLTCUS || '',
       INGRESO: e.WQTY || '', USUARIO: e.USUARIO || '', REGISTRO: e.REGISTRO || '',
-      'ESTATUS LOTE': c['ESTATUS LOTE'] || '', ESTATUS: est, OBSERVACIONES: obsPropia || obsCompra
+      'ESTATUS LOTE': estatusLote(e) || c['ESTATUS LOTE'] || '', ESTATUS: est, OBSERVACIONES: obsPropia || obsCompra
     });
     vistos.add(kLinea(doc, e.WITCUS, e.WLTCUS, est));
   });
   allData.forEach((c, i) => {
-    if (isConformeStatus(c.ESTATUS)) return;
+    if (!esObservado(c.ESTATUS)) return;
     if (vistos.has(kLinea(c.WDREF, c.WITCUS, c.WLTCUS, c.ESTATUS))) return;
     out.push({
       _key: 'D' + i, WITCUS: c.WITCUS || '', 'Descripción del material': c['Descripción del material'] || '',
@@ -1415,6 +1473,7 @@ function limpiarFiltrosObservaciones() {
   renderObservacionesTable();
 }
 function renderObservacionesTable() {
+  renderLote();
   const todas = observacionesBase();
   const llaves = new Set(todas.map(r => r._key));
   Array.from(selectedObservaciones).forEach(k => { if (!llaves.has(k)) selectedObservaciones.delete(k); });
@@ -1441,6 +1500,93 @@ function renderObservacionesTable() {
       <td class="td text-center"><span class="pill bg-rose-50 text-rose-700 border-rose-200 uppercase">${H(r.ESTATUS || '—')}</span></td>
       <td class="td">${H(r.OBSERVACIONES || '—')}</td></tr>`;
   }).join('');
+}
+/* ===================== LOTE NUEVO ===================== */
+function estatusLote(r) {
+  const k = Object.keys(r).find(x => normTxt(x) === 'ESTATUSLOTE');
+  return k ? (r[k] || '').toString().trim() : '';
+}
+const selectedLote = new Set();
+const LOTE_COLS = ['WITCUS', 'Descripción del material', 'RAZON SOCIAL DEL PROVEEDOR', 'DOCUMENTO DE COMPRAS', 'WDREF', 'WLTCUS', 'INGRESO', 'USUARIO', 'REGISTRO', 'ESTATUS LOTE', 'ESTATUS', 'OBSERVACIONES'];
+const LOTE_FILTROS = [['lotenuevoDocumento', 'WDREF'], ['lotenuevoProveedor', 'RAZON SOCIAL DEL PROVEEDOR'], ['lotenuevoOC', 'DOCUMENTO DE COMPRAS'], ['lotenuevoCodigo', 'WITCUS']];
+function loteBase() {
+  const out = [];
+  entradasData.forEach((e, i) => {
+    if (normTxt(estatusLote(e)) !== 'NUEVO') return;
+    const c = compraDeEntrada(e) || {};
+    out.push({ _key: 'L' + i, WITCUS: e.WITCUS || '', 'Descripción del material': c['Descripción del material'] || '',
+      'RAZON SOCIAL DEL PROVEEDOR': e.PROVEEDOR || c['RAZON SOCIAL DEL PROVEEDOR'] || '', 'DOCUMENTO DE COMPRAS': e.OC || c['DOCUMENTO DE COMPRAS'] || '',
+      WDREF: e.WDREF || e.DOCUMENTO || '', WLTCUS: e.WLTCUS || '', INGRESO: e.WQTY || '', USUARIO: e.USUARIO || '', REGISTRO: e.REGISTRO || '',
+      'ESTATUS LOTE': estatusLote(e), ESTATUS: estatusEntrada(e), OBSERVACIONES: e.OBSERVACIONES || '' });
+  });
+  return out;
+}
+const filteredLote = () => loteBase().filter(r => LOTE_FILTROS.every(([f, c]) => matchesFilter(f, r[c])));
+function renderLote() {
+  const total = loteBase().length, data = filteredLote(), txt = (id, v) => { document.getElementById(id).innerText = v; };
+  txt('lotenuevoCountLabel', `${total} líneas nuevas`); txt('navLoteBadge', total);
+  txt('lotenuevoMatchCountLabel', `${data.length} Coincidencias`); txt('lotenuevoFooterCountLabel', `Mostrando ${data.length} de ${total} registros`);
+  if (entradasLoaded) txt('lotenuevoSyncTimeLabel', 'Fuente: hoja de Entradas (ESTATUS LOTE = NUEVO)');
+  document.getElementById('lotenuevoTableBody').innerHTML = data.length ? data.map(r => `<tr class="hover:bg-slate-50/70">
+    <td class="py-2.5 px-3 text-center"><input class="w-4 h-4 accent-slate-900" type="checkbox" onclick="toggleLoteSelect('${r._key}', this.checked)" ${selectedLote.has(r._key) ? 'checked' : ''}/></td>
+    ${LOTE_COLS.map(c => `<td class="td">${H(r[c] || '—')}</td>`).join('')}</tr>`).join('')
+    : '<tr><td class="td text-center text-slate-400 py-6" colspan="13">Sin líneas con lote nuevo.</td></tr>';
+}
+function toggleLoteSelect(k, on) { if (on) selectedLote.add(k); else selectedLote.delete(k); }
+function toggleLoteSelectAll(on) { filteredLote().forEach(r => toggleLoteSelect(r._key, on)); renderLote(); }
+function limpiarFiltrosLote() {
+  LOTE_FILTROS.forEach(([f]) => { if (filterState[f]) { filterState[f].selected.clear(); renderFilterOptions(f); updateFilterLabel(f); } });
+  renderLote();
+}
+function exportLoteXLS() {
+  const base = filteredLote(), sel = base.filter(r => selectedLote.has(r._key)), data = sel.length ? sel : base;
+  if (!data.length) return;
+  const rows = data.map(r => { const o = {}; LOTE_COLS.forEach(c => { o[c] = r[c] || ''; }); return o; });
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Lote Nuevo');
+  XLSX.writeFile(wb, 'lote_nuevo.xls', { bookType: 'biff8' });
+}
+
+/* ===================== PANEL DE ENTRADAS ===================== */
+let entradaActual = null;
+function abrirEntrada(idx) {
+  const r = entradasData[idx]; if (!r) return;
+  entradaActual = r;
+  const c = compraDeEntrada(r) || {};
+  document.getElementById('entTitulo').innerText = c['Descripción del material'] || r.WITCUS || 'Entrada';
+  document.getElementById('entDatos').innerHTML = [['Código', r.WITCUS], ['Lote', r.WLTCUS], ['Documento', r.DOCUMENTO], ['OC', r.OC], ['Vencimiento', formatDate(r.WEXPDT)],
+    ['Usuario', r.USUARIO], ['Estatus Lote', estatusLote(r)], ['Estatus', estatusEntrada(r)], ['Observaciones', r.OBSERVACIONES], ['Proveedor', r.PROVEEDOR]]
+    .map(([l, v]) => `<div class="p-3 rounded-xl border border-slate-200/80"><span class="lbl block">${l}</span><span class="text-xs font-bold text-slate-900">${H(v || '—')}</span></div>`).join('');
+  document.getElementById('entQty').value = r.WQTY || 0;
+  const opciones = (id, lista, actual) => {
+    const v = (actual || '').toString().trim().toUpperCase(), el = document.getElementById(id);
+    el.innerHTML = Array.from(new Set(['', ...lista, v])).map(o => `<option value="${H(o)}">${H(o || '—')}</option>`).join('');
+    el.value = v;
+  };
+  opciones('entEstatus', ['CONFORME', 'MAL ESTADO', 'FALTANTE', 'SOBRANTE'], r.ESTATUS);
+  opciones('entEstatusLote', ['NUEVO', 'CONFORME'], estatusLote(r));
+  document.getElementById('entObs').value = r.OBSERVACIONES || '';
+  document.getElementById('entBackdrop').classList.remove('hidden'); document.getElementById('entDrawer').classList.remove('translate-x-full');
+}
+function cerrarEntrada() { document.getElementById('entBackdrop').classList.add('hidden'); document.getElementById('entDrawer').classList.add('translate-x-full'); }
+async function guardarDesdePanel() {
+  const r = entradaActual; if (!r) return;
+  const idMov = getIdMov(r), q = Number(document.getElementById('entQty').value);
+  if (!idMov) { alert('Este registro no tiene ID MOV.'); return; }
+  if (!Number.isInteger(q) || q < 0) { alert('Ingresa un número entero válido.'); return; }
+  const val = (id) => document.getElementById(id).value.trim();
+  const campos = { WQTY: q, ESTATUS: val('entEstatus'), 'ESTATUS LOTE': val('entEstatusLote'), OBSERVACIONES: val('entObs') };
+  try {
+    await postAppsScript({ action: 'editarEntrada', idMov, campos });
+    entradasPendientes.edit[idMov] = { campos, ts: Date.now() };
+    delete entradasPendientes.qty[idMov];
+    Object.assign(r, campos, { WQTY: String(q) });
+    cerrarEntrada(); populateObservacionesFilters(); renderEntradasTable(); renderObservacionesTable(); renderDashboard();
+  } catch (err) { alert('Error al guardar: ' + err.message); }
+}
+function eliminarDesdePanel() {
+  const i = entradasData.indexOf(entradaActual); cerrarEntrada();
+  if (i > -1) eliminarLineaEntrada(i);
 }
 function toggleObservacionesSelectAll(checked) {
   filteredObservaciones().forEach(r => { if (checked) selectedObservaciones.add(r._key); else selectedObservaciones.delete(r._key); });
@@ -1854,7 +2000,7 @@ loadEntradasData(false);
 (function(){
   if (window.parent === window) return;
   var ITEMS=[['dashboard','Dashboard de Avance','monitoring'],['compras','Detalle de Compras','receipt_long'],['entradas','Registro de Entradas','move_to_inbox'],
-             ['observaciones','Observaciones','assignment_late'],['maestra','Maestra de Artículos','inventory_2'],['usuarios','Registro de Usuario','badge']];
+             ['lotenuevo','Lote Nuevo','new_releases'],['observaciones','Observaciones','assignment_late'],['maestra','Maestra de Artículos','inventory_2'],['usuarios','Registro de Usuario','badge']];
   var conectado=false;
   function anunciar(){
     var act=ITEMS.filter(function(i){var m=document.getElementById('module'+i[0].charAt(0).toUpperCase()+i[0].slice(1));return !m.classList.contains('hidden');})[0];
